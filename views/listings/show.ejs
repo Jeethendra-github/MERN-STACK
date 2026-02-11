@@ -1,0 +1,20 @@
+<%layout('layouts/boilerplate') -%>
+<body>
+    <h3>Listing Details :</h3>
+    <ul>
+        <li><%=listing.title%></li>
+        <li><%=listing.description%></li>
+        <li> &#8377; <%= listing.price.toLocaleString("en-IN") %></li>
+        <li><%=listing.location%></li>
+        <li><img src="<%=listing.image%>" alt="Image" width="200" height="150"></li>
+        <li><%=listing.country%></li>
+    </ul>
+    <br>
+    <a href="/listings/<%= listing._id%>/edit">Edit this listing</a>
+    
+    <br><br>
+
+    <form action="/listings/<%= listing._id %>?_method=DELETE" method="POST" style="display:inline;">
+        <button type="submit" onclick="return confirm('Are you sure you want to delete this listing?');">
+            Delete this listing</button>
+</body>
