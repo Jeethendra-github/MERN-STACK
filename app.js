@@ -1,87 +1,73 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const app = express();
-const Listing = require('./models/listing');
 const path = require('path');
 const methodOverride = require('method-override');
 const ejsMate = require('ejs-mate');
+const listingRouter = require('./routers/listing.js');
+const reviewRouter = require('./routers/review.js');
+const userRouter = require('./routers/user.js');
+const ExpressError = require('./utils/ExpressError.js');
+const session = require("express-session");
+const flash = require("connect-flash");
+const passport = require("passport");
+const LocalStrategy = require("passport-local");
+const user = require("./models/user.js");
+
+const app = express();
 
 app.engine('ejs', ejsMate);
-
-const mongo = "mongodb://localhost:27017/wanderlust";
-
-// Connect MongoDB
-main()
-   .then(() => console.log('MongoDB connected'))
-   .catch(err => console.log(err));
-
-async function main() {
-  await mongoose.connect(mongo);
-}
-
-// Set EJS as view engine
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
+
+const sessionOptions = {
+    secret: "my_secret_key",
+    resave: false,
+    saveUninitialized: true,
+    cookie: {
+        expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        httpOnly: true,
+    },
+};
+
+app.use(session(sessionOptions));
+app.use(flash());
 app.use(express.urlencoded({ extended: true }));
 app.use(methodOverride('_method'));
-app.engine('ejs', ejsMate);
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Routes
-app.get("/", (req,res) => {
-    res.send("Hello World");
+app.use(passport.initialize());
+app.use(passport.session());
+passport.use(new LocalStrategy(user.authenticate()));
+
+passport.serializeUser(user.serializeUser());
+passport.deserializeUser(user.deserializeUser());
+
+app.use((req, res, next) => {
+    res.locals.success = req.flash("success");
+    res.locals.error = req.flash("error");
+    res.locals.currentUser = req.user;
+    next();
 });
 
-// index route
-app.get("/listings", async (req, res) => {
-    const allListings = await Listing.find({});
-    res.render("listings/index", { allListings }); 
+app.use('/listings', listingRouter);
+app.use('/listings/:id/reviews', reviewRouter);
+app.use('/', userRouter);
+
+const mongo = "mongodb://localhost:27017/wanderlust";
+mongoose.connect(mongo)
+    .then(() => console.log('-> MongoDB connected'))
+    .catch(err => console.log(err));
+
+app.use((req, res, next) => {
+    next(new ExpressError("Page Not Found", 404));
 });
 
-// new route
-app.get("/listings/new", (req, res) => {
-    res.render("listings/new");
+app.use((err, req, res, next) => {
+    const { statusCode = 500, message = "Something went wrong" } = err;
+    res.status(err.status || 500).send(err.message || "Something went wrong");
 });
 
-// read route
-app.get("/listings/:id", async (req, res) => {
-    const { id } = req.params;
-    const listing = await Listing.findById(id);
-    res.render("listings/show", { listing });
-});
-
-// create route
-app.post("/listings", async (req, res) => {
-    const newListing = new Listing(req.body);
-    await newListing.save();
-    res.redirect(`/listings/${newListing._id}`);
-});
-
-// edit route
-app.get("/listings/:id/edit", async (req, res) => {
-    const { id } = req.params;
-    const listing = await Listing.findById(id);
-    res.render("listings/edit", { listing });
-});
-
-// update route
-app.put("/listings/:id", async (req, res) => {
-    const { id } = req.params;
-    const listing = await Listing.findByIdAndUpdate(id, { ...req.body });
-    res.redirect(`/listings/${listing._id}`);
-});
-
-//Delete route
-app.delete("/listings/:id", async (req, res) => {
-    const { id } = req.params;
-    await Listing.findByIdAndDelete(id);
-    res.redirect("/listings");
-});
-
-// start server
 app.listen(8000, () => {
-    console.log('Server is listening on port 8000');
+    console.log('-> Server running on port 8000');
 });
-
-
-

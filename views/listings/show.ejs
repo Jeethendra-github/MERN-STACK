@@ -1,20 +1,148 @@
-<%layout('layouts/boilerplate') -%>
-<body>
-    <h3>Listing Details :</h3>
-    <ul>
-        <li><%=listing.title%></li>
-        <li><%=listing.description%></li>
-        <li> &#8377; <%= listing.price.toLocaleString("en-IN") %></li>
-        <li><%=listing.location%></li>
-        <li><img src="<%=listing.image%>" alt="Image" width="200" height="150"></li>
-        <li><%=listing.country%></li>
-    </ul>
-    <br>
-    <a href="/listings/<%= listing._id%>/edit">Edit this listing</a>
-    
-    <br><br>
+<% layout('layouts/boilerplate') -%>
 
-    <form action="/listings/<%= listing._id %>?_method=DELETE" method="POST" style="display:inline;">
-        <button type="submit" onclick="return confirm('Are you sure you want to delete this listing?');">
-            Delete this listing</button>
-</body>
+  <div class="row mt-3">
+    <div class="col-8 offset-2">
+      <h3>
+        <%= listing.title %>:
+      </h3>
+
+      <!-- Listing Card -->
+      <div class="card col-6 offset-1 show-card">
+        <img src="<%= (listing.image && listing.image.url) ? listing.image.url : '/images/placeholder.png' %>"
+          class="card-img-top show-image"
+          alt="<%= (listing.image && listing.image.filename) ? listing.image.filename : listing.title %>">
+        <div class="card-body">
+          <p class="card-text">
+            <%= listing.description || '' %>
+          </p>
+        </div>
+      </div>
+
+      <!-- Listing Info -->
+      <ul class="mt-3">
+        <li>
+          <p>
+            Owned By:
+            <% if (listing.owner && listing.owner.username) { %>
+              <%= listing.owner.username %>
+                <% } else if (listing.owner && listing.owner.email) { %>
+                  <%= listing.owner.email %>
+                    <% } else { %>
+                      <%= listing.owner ? listing.owner.toString() : 'Unknown' %>
+                        <% } %>
+          </p>
+        </li>
+        <li>
+          <%= listing.description %>
+        </li>
+        <li>&#8377; <%= (listing.price !=null) ? listing.price.toLocaleString('en-IN') : 'N/A' %>
+        </li>
+        <li>
+          <%= listing.location || 'Location not provided' %>
+        </li>
+        <li>
+          <%= listing.country || 'Country not provided' %>
+        </li>
+      </ul>
+
+      <!-- Action Buttons (only owner can see) -->
+      <% if (currentUser && listing.owner && listing.owner._id && listing.owner._id.equals(currentUser._id)) { %>
+        <div class="show-btn mt-4">
+          <div class="d-flex justify-content-center gap-3">
+            <form action="/listings/<%= listing._id %>/edit" method="GET">
+              <button type="submit" class="btn btn-danger">Edit</button>
+            </form>
+
+            <form action="/listings/<%= listing._id %>?_method=DELETE" method="POST"
+              onsubmit="return confirm('Are you sure you want to delete this listing?');">
+              <button type="submit" class="btn btn-dark">Delete</button>
+            </form>
+          </div>
+        </div>
+
+        <hr class="mt-4 mb-4">
+        <% } %>
+
+          <!-- Reviews form -->
+          <div class="mt-4">
+            <% if (currentUser) { %>
+              <h4>Leave a Review</h4>
+              <form action="/listings/<%= listing._id %>/reviews" method="POST" novalidation class="needs-validation">
+                <div class="form-group">
+                  <label for="rating">Rating</label>
+                  <!-- <select id="rating" name="review[rating]" required>
+                  </select> -->
+                </div>
+                <fieldset class="starability-coinFlip" id="rating" name="review[rating]" required>
+                  <input type="radio" id="no-rate" class="input-no-rate" name="rating" value="0" checked
+                    aria-label="No rating." />
+                  <input type="radio" id="first-rate1" name="rating" value="1" />
+                  <label for="first-rate1" title="Terrible">1 star</label>
+                  <input type="radio" id="first-rate2" name="rating" value="2" />
+                  <label for="first-rate2" title="Not good">2 stars</label>
+                  <input type="radio" id="first-rate3" name="rating" value="3" />
+                  <label for="first-rate3" title="Average">3 stars</label>
+                  <input type="radio" id="first-rate4" name="rating" value="4" />
+                  <label for="first-rate4" title="Very good">4 stars</label>
+                  <input type="radio" id="first-rate5" name="rating" value="5" />
+                  <label for="first-rate5" title="Amazing">5 stars</label>
+                </fieldset>
+
+
+                <div class="form-group mt-3">
+                  <label for="comment">Comment</label>
+                  <textarea id="comment" name="review[comment]" class="form-control" rows="4"
+                    placeholder="Write your review..." required></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary mt-3">Submit Review</button>
+              </form>
+              <% } else { %>
+                <p class="mt-3">Please <a href="/login">log in</a> to leave a review.</p>
+                <% } %>
+          </div>
+
+          <!-- Reviews list -->
+          <div class="mt-5">
+            <h4>Reviews</h4>
+
+            <% if (!listing.reviews || listing.reviews.length===0) { %>
+              <p>No reviews yet. Be the first to review!</p>
+
+              <% } else { %>
+                <ul class="list-group">
+
+                  <% listing.reviews.forEach(function(review) { %>
+                    <li class="list-group-item">
+
+                      <strong color="black">@</strong>
+                      <%= review.author ? (review.author.username || review.author.email) : "Unknown User" %>
+                        <br>
+                        <strong>Rating:</strong>
+                        <%= '⭐' .repeat(Number(review.rating) || 0) %> <br>
+
+                          <strong>Comment:</strong>
+                          <%= review.comment %> <br>
+
+
+
+                            <!-- Only logged-in users see delete button -->
+                            <% if (currentUser) { %>
+                              <div class="mt-2">
+                                <form action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE"
+                                  method="POST" onsubmit="return confirm('Delete this review?');">
+                                  <button type="submit" class="btn btn-sm btn-danger">Delete Review</button>
+                                </form>
+                              </div>
+                              <% } %>
+
+                    </li>
+                    <% }); %>
+
+                </ul>
+                <% } %>
+          </div>
+
+
+    </div>
+  </div>
